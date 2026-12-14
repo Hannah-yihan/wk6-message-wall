@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Message Wall</title>
+<style>
+  :root {
+    --ink: #16181d;
+    --muted: #6b7280;
+    --line: #e6e8ec;
+    --accent: #3b6ef6;
+    --bg: #f4f5f7;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 50% -10%, #e8eeff 0%, var(--bg) 55%);
+    color: var(--ink);
+    font-family: -apple-system, "Segoe UI", Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    justify-content: center;
+    padding: 48px 20px 64px;
+  }
+  .wrap { width: 100%; max-width: 620px; }
+
+  header { margin-bottom: 28px; }
+  h1 {
+    font-size: 26px;
+    letter-spacing: -0.02em;
+    margin: 0 0 6px;
+  }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 12px 28px -18px rgba(16,24,40,.25);
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+
+  form { display: flex; gap: 10px; }
+  .field { flex: 1; position: relative; }
+  input[type="text"] {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59,110,246,.12);
+  }
+  button {
+    padding: 12px 22px;
+    font-size: 15px;
+    font-family: inherit;
+    font-weight: 500;
+    color: #fff;
+    background: var(--accent);
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background .15s, transform .05s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #2f5ee0; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { background: #b9caf7; cursor: default; }
+
+  .meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--muted);
+    font-size: 12.5px;
+    margin-top: 10px;
+    min-height: 18px;
+  }
+
+  ul { list-style: none; padding: 0; margin: 0; }
+  li {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    animation: rise .18s ease-out both;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: none; }
+  }
+  li .body {
+    font-size: 15px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  li .sub {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+    padding: 40px 0;
+  }
+  .error { color: #c0392b; }
+  .count { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Message Wall</h1>
+      <p>Leave a line — everyone viewing the page sees it within a few seconds.</p>
+    </header>
+
+    <div class="card">
+      <form id="form">
+        <div class="field">
+          <input id="text" type="text" placeholder="Type something…" autocomplete="off" maxlength="300" required>
+        </div>
+        <button id="btn" type="submit">Post</button>
+      </form>
+      <div class="meta">
+        <span id="status"></span>
+        <span id="counter">0 / 300</span>
+      </div>
+    </div>
+
+    <div id="count" class="meta count" style="margin: 0 0 10px"></div>
+    <ul id="list"></ul>
+  </div>
+
+<script>
+const listEl    = document.getElementById('list');
+const countEl   = document.getElementById('count');
+const statusEl  = document.getElementById('status');
+const counterEl = document.getElementById('counter');
+const inputEl   = document.getElementById('text');
+const btn       = document.getElementById('btn');
+
+const MAX = 300;
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function plural(n) { return n === 1 ? 'message' : 'messages'; }
+
+inputEl.addEventListener('input', function () {
+  counterEl.textContent = inputEl.value.length + ' / ' + MAX;
+});
+
+async function load() {
+  try {
+    const res  = await fetch('/api/messages');
+    const data = await res.json();
+
+    countEl.textContent = data.length + ' ' + plural(data.length);
+
+    if (data.length === 0) {
+      listEl.innerHTML = '<li class="empty">No messages yet. Be the first to post.</li>';
+      return;
+    }
+
+    listEl.innerHTML = data.slice().reverse().map(function (m, i) {
+      const no = data.length - i;
+      return '<li>' +
+        '<div class="body">' + escapeHtml(m.text) + '</div>' +
+        '<div class="sub"><span>#' + no + '</span><span>' +
+          new Date(m.time).toLocaleString('en-US') +
+        '</span></div>' +
+      '</li>';
+    }).join('');
+  } catch (err) {
+    countEl.innerHTML = '<span class="error">Cannot reach the server — is the Node process still running?</span>';
+  }
+}
+
+document.getElementById('form').addEventListener('submit', async function (e) {
+  e.preventDefault();
+
+  const text = inputEl.value.trim();
+  if (!text) return;
+
+  btn.disabled = true;
+  statusEl.className = '';
+  statusEl.textContent = 'Posting…';
+
+  try {
+    const res = await fetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    });
+
+    if (!res.ok) {
+      const payload = await res.json().catch(function () { return {}; });
+      throw new Error(payload.error || 'Request failed (' + res.status + ')');
+    }
+
+    inputEl.value = '';
+    counterEl.textContent = '0 / ' + MAX;
+    statusEl.textContent = 'Posted.';
+
+    await load();
+    setTimeout(function () { statusEl.textContent = ''; }, 2000);
+  } catch (err) {
+    statusEl.className = 'error';
+    statusEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    inputEl.focus();
+  }
+});
+
+// Keeps the wall fresh so other people's posts show up on their own
+load();
+setInterval(load, 3000);
+</script>
+</body>
+</html>
