@@ -1,0 +1,14 @@
+{
+  "name": "wk6-message-wall",
+  "version": "1.0.0",
+  "description": "A minimal message wall built with Node and Express: post a line, everyone sees it.",
+  "main": "WK6.js",
+  "scripts": {
+    "start": "node WK6.js"
+  },
+  "keywords": ["express", "node", "routes", "message-wall"],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
